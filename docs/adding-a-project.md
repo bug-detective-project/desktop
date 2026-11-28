@@ -474,10 +474,13 @@ QA (fail, then pass with the fix), the code review and the next ticket.
 
 ## 7. Publish
 
-1. Push `main` and protect `qa` with a ruleset: changes only through a pull request, with the
-   status check `project / validate` required, the branch up to date before merging, and a review
-   from a code owner (`CODEOWNERS` naming the organization's maintainers). Protect the tags too
-   (`v*`, `qa-v*`, `*-v*`: no update, no deletion).
+1. Push `main` and the first `qa` (the QA suite and the tickets, with no manifest yet), and only
+   then protect `qa` with a ruleset: changes only through a pull request, with the status check
+   `project / validate` required, the branch up to date before merging, and a review from a code
+   owner (`CODEOWNERS` naming the organization's maintainers). The order matters: the ruleset also
+   refuses the push that creates `qa`, `bd publish` never pushes `qa`, and the publication pull
+   request needs it as its base. Protect the tags too (`v*`, `qa-v*`, `*-v*`: no update, no
+   deletion).
 2. On a work branch of `qa`:
 
    ```sh
