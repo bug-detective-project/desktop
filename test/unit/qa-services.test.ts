@@ -62,7 +62,7 @@ function world(options: { ready?: () => boolean; dies?: { oom?: boolean; log: st
   return { docker: new Docker('docker', runner), containers, networks, calls, of };
 }
 
-const servicesOf = (docker: Docker, extra: { readyTimeoutMs?: number } = {}) =>
+const servicesOf = (docker: Docker, extra: { readyTimeoutMs?: number; services?: Declared } = {}) =>
   new QaServices({ docker, prefix: 'bugdetective', project: 'shop', services: declared, pollMs: 1, ...extra });
 
 describe('the services of a QA run', () => {
@@ -99,6 +99,29 @@ describe('the services of a QA run', () => {
     expect(text).toContain('--tmpfs /var/lib/postgresql/data:uid=999,gid=999,mode=0700');
     expect(text).toContain('--cap-drop ALL');
     expect(text).not.toMatch(/--publish|--mount/);
+    expect(of('run')[0]!.at(-1)).toBe(IMAGE.reference);
+  });
+
+  it('runs the server program and the args after the image', async () => {
+    const { docker, of } = world();
+    const services: Declared = {
+      cache: {
+        image: 'redis:8',
+        args: ['--requirepass', 'cartworks', '--maxmemory', '96mb'],
+        variables: { REDIS_URL: 'redis://:cartworks@{{host}}:{{port}}' },
+      },
+    };
+    const started = await servicesOf(docker, { services }).start('run1');
+    expect(started.variables).toEqual({ REDIS_URL: 'redis://:cartworks@cache:6379' });
+    const [run] = of('run');
+    const image = run!.indexOf(SERVICE_IMAGES['redis:8']!.reference);
+    expect(image).toBeGreaterThan(0);
+    expect(run!.slice(image + 1)).toEqual(['redis-server', '--requirepass', 'cartworks', '--maxmemory', '96mb']);
+  });
+
+  it('runs nothing after the image without args', async () => {
+    const { docker, of } = world();
+    await servicesOf(docker).start('run1');
     expect(of('run')[0]!.at(-1)).toBe(IMAGE.reference);
   });
 

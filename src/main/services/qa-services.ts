@@ -6,6 +6,7 @@
  */
 import {
   SERVICE_READY_TIMEOUT_MS,
+  serviceCommand,
   serviceImageOf,
   serviceRunArgs,
   serviceVariables,
@@ -13,6 +14,7 @@ import {
 import type { ProjectServices as Declared } from '@bug-detective/catalog/contract';
 import { LABEL, PROJECT_LABEL } from './docker.ts';
 import type { Docker } from './docker.ts';
+import { lastLine, stoppedReason } from './service-log.ts';
 
 export const QA_SERVICE_ROLE = 'qa-service';
 export const QA_NETWORK_ROLE = 'qa-network';
@@ -43,13 +45,6 @@ export interface QaServicesOptions {
   readyTimeoutMs?: number;
   pollMs?: number;
 }
-
-const lastLine = (text: string): string =>
-  text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .at(-1) ?? '';
 
 export class QaServices {
   private readonly docker: Docker;
@@ -102,6 +97,8 @@ export class QaServices {
             '--network-alias',
             service,
             image.reference,
+            // The same server program and arguments as the player's own service.
+            ...serviceCommand(declared),
           ],
           { timeoutMs: 120_000, signal },
         );
@@ -120,7 +117,7 @@ export class QaServices {
           if (!running || Date.now() >= deadline) {
             const oom = !running && (await this.docker.oomKilled(container));
             const logs = await this.docker.run(['logs', '--tail', '20', container], { timeoutMs: 30_000 });
-            const said = lastLine(`${logs.stdout.toString('utf8')}\n${logs.stderr}`);
+            const said = stoppedReason(`${logs.stdout.toString('utf8')}\n${logs.stderr}`, declared.args);
             const reason = oom
               ? 'it ran out of memory'
               : running

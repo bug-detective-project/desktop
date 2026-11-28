@@ -103,6 +103,25 @@ describe('the names of a service', () => {
   });
 });
 
+describe('the key of a declaration', () => {
+  it('keeps the key of a service without args: a player who updates the app keeps the container of the game in progress', () => {
+    // The value the app gave before services had arguments. If this changes, every running service is recreated on update.
+    expect(declarationKey(declared.db!)).toBe('460587c42d21cb77');
+  });
+
+  it('gives another key when the args change, and when their order changes', () => {
+    const withArgs = (args: string[]) => declarationKey({ ...declared.db!, args });
+    const keys = [
+      declarationKey(declared.db!),
+      withArgs(['-c', 'a=1']),
+      withArgs(['-c', 'a=2']),
+      withArgs(['a=1', '-c']),
+    ];
+    expect(new Set(keys).size).toBe(4);
+    expect(withArgs(['-c', 'a=1'])).toBe(withArgs(['-c', 'a=1']));
+  });
+});
+
 describe('ProjectServices.ensureRunning', () => {
   it('creates the labelled volume and runs the service on the internal network only, under its own name', async () => {
     const { docker, of } = world();
@@ -169,6 +188,35 @@ describe('ProjectServices.ensureRunning', () => {
     expect(volumes.has(VOLUME)).toBe(true);
   });
 
+  it('recreates the container when the args changed, and keeps the volume', async () => {
+    const { docker, of, volumes } = world();
+    const cache = (args: string[]): Declared => ({ db: { ...declared.db!, args } });
+    await servicesOf(docker, cache(['-c', 'max_connections=20'])).ensureRunning();
+
+    expect((await servicesOf(docker, cache(['-c', 'max_connections=50'])).ensureRunning())[0]!.state).toBe('ready');
+    expect(of('container', 'rm').map((call) => call.at(-1))).toEqual([CONTAINER]);
+    expect(of('run')).toHaveLength(2);
+    expect(of('run')[1]!.slice(-3)).toEqual(['postgres', '-c', 'max_connections=50']);
+    expect(volumes.has(VOLUME)).toBe(true);
+  });
+
+  it('runs the server program and the args after the image', async () => {
+    const { docker, of } = world();
+    const redis: Declared = {
+      cache: {
+        image: 'redis:8',
+        memory: '128m',
+        args: ['--requirepass', 'cartworks', '--maxmemory', '96mb'],
+        variables: { REDIS_URL: 'redis://:cartworks@{{host}}:{{port}}' },
+      },
+    };
+    await servicesOf(docker, redis).ensureRunning();
+    const [run] = of('run');
+    const image = run!.indexOf(SERVICE_IMAGES['redis:8']!.reference);
+    expect(image).toBeGreaterThan(0);
+    expect(run!.slice(image + 1)).toEqual(['redis-server', '--requirepass', 'cartworks', '--maxmemory', '96mb']);
+  });
+
   it('reports a service that cannot be created, without throwing', async () => {
     const { docker } = world({ runFails: 'docker: Error response from daemon: no such image' });
     expect(await servicesOf(docker).ensureRunning()).toEqual([
@@ -186,6 +234,40 @@ describe('ProjectServices.ensureRunning', () => {
     expect(await servicesOf(docker).ensureRunning()).toEqual([
       { name: 'db', image: 'postgres:17', state: 'failed', reason: 'Error: superuser password is not specified.' },
     ]);
+  });
+
+  it('reports a service whose argument the server refused with the line of its log that names the argument', async () => {
+    // Redis 8 names the argument it refused one line before the last.
+    const log = [
+      "1:M 28 Nov 2026 01:19:44.723 * Module 'ReJSON' loaded from /usr/local/lib/redis/modules//rejson.so",
+      '1:M 28 Nov 2026 01:19:44.723 # Unresolved Configuration(s) Detected:',
+      "1:M 28 Nov 2026 01:19:44.723 # >>> 'maxmemoryy 96mb'",
+      '1:M 28 Nov 2026 01:19:44.723 # Module Configuration detected without loadmodule directive or no ApplyConfig call: aborting',
+      '',
+    ].join('\n');
+    const { docker } = world({ dies: { log } });
+    const cache: Declared = {
+      cache: {
+        image: 'redis:8',
+        args: ['--maxmemoryy', '96mb'],
+        variables: { REDIS_URL: 'redis://{{host}}:{{port}}' },
+      },
+    };
+    expect((await servicesOf(docker, cache).ensureRunning())[0]).toEqual({
+      name: 'cache',
+      image: 'redis:8',
+      state: 'failed',
+      reason: "1:M 28 Nov 2026 01:19:44.723 # >>> 'maxmemoryy 96mb'",
+    });
+  });
+
+  it('keeps the last line of the log when no line names an argument, and never matches on a short flag', async () => {
+    const log = 'LOG: starting\nLOG: a c d e\nFATAL: could not create shared memory segment\n';
+    const { docker } = world({ dies: { log } });
+    const tuned: Declared = { db: { ...declared.db!, args: ['-c', 'shared_buffers=64MB'] } };
+    expect((await servicesOf(docker, tuned).ensureRunning())[0]!.reason).toBe(
+      'FATAL: could not create shared memory segment',
+    );
   });
 
   it('reports a service killed for lack of memory', async () => {
