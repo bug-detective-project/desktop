@@ -11,6 +11,7 @@
 import { createHash } from 'node:crypto';
 import {
   SERVICE_READY_TIMEOUT_MS,
+  serviceCommand,
   serviceImageOf,
   serviceRunArgs,
   serviceVariables,
@@ -19,6 +20,7 @@ import type { ProjectService, ProjectServices as Declared, ServiceImage } from '
 import type { ServiceStatus } from '../../shared/api.ts';
 import { LABEL, PROJECT_LABEL } from './docker.ts';
 import type { Docker } from './docker.ts';
+import { lastLine, stoppedReason } from './service-log.ts';
 
 export type { ServiceState, ServiceStatus } from '../../shared/api.ts';
 
@@ -42,10 +44,16 @@ export function serviceNames(
   };
 }
 
-/** A short hash of what the container is created from: the pinned image, the memory and the environment. */
+/**
+ * A short hash of what the container is created from: the pinned image, the memory, the
+ * environment and the arguments of the server, in the order declared (their order may matter to
+ * the server). A service without arguments keeps the key it had before arguments existed, so
+ * updating the app does not recreate the services of a game in progress.
+ */
 export function declarationKey(service: ProjectService): string {
   const env = Object.entries(service.env ?? {}).sort(([a], [b]) => a.localeCompare(b));
-  const text = JSON.stringify([serviceImageOf(service).reference, service.memory ?? null, env]);
+  const args = service.args && service.args.length > 0 ? [service.args] : [];
+  const text = JSON.stringify([serviceImageOf(service).reference, service.memory ?? null, env, ...args]);
   return createHash('sha256').update(text).digest('hex').slice(0, 16);
 }
 
@@ -60,13 +68,6 @@ export interface ProjectServicesOptions {
   readyTimeoutMs?: number;
   pollMs?: number;
 }
-
-const lastLine = (text: string): string =>
-  text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .at(-1) ?? '';
 
 export class ProjectServices {
   private readonly docker: Docker;
@@ -109,13 +110,13 @@ export class ProjectServices {
     return (await this.docker.run(['exec', container, ...image.ready], { timeoutMs: 30_000 })).code === 0;
   }
 
-  /** Why a container that is not running stopped: killed for lack of memory, or the end of its log. */
-  private async stopped(container: string): Promise<Pick<ServiceStatus, 'state' | 'reason'>> {
+  /** Why a container that is not running stopped: killed for lack of memory, or what the end of its log says. */
+  private async stopped(container: string, declared: ProjectService): Promise<Pick<ServiceStatus, 'state' | 'reason'>> {
     if (await this.docker.oomKilled(container)) {
       return { state: 'oom' };
     }
     const logs = await this.docker.run(['logs', '--tail', '20', container], { timeoutMs: 30_000 });
-    const reason = lastLine(`${logs.stdout.toString('utf8')}\n${logs.stderr}`);
+    const reason = stoppedReason(`${logs.stdout.toString('utf8')}\n${logs.stderr}`, declared.args);
     return { state: 'failed', ...(reason && { reason }) };
   }
 
@@ -171,6 +172,8 @@ export class ProjectServices {
           '--network-alias',
           entry.name,
           image.reference,
+          // The server program of the image and the arguments the project declares; nothing without them.
+          ...serviceCommand(declared),
         ],
         { timeoutMs: 120_000 },
       );
@@ -185,7 +188,7 @@ export class ProjectServices {
         return { state: 'ready' };
       }
       if (!(await this.docker.inspectContainer(container))?.running) {
-        return this.stopped(container);
+        return this.stopped(container, declared);
       }
       if (Date.now() >= deadline) {
         return { state: 'failed', reason: `not ready after ${this.readyTimeoutMs / 1000} s` };
@@ -203,7 +206,7 @@ export class ProjectServices {
       if (!info) {
         status = { state: 'starting' };
       } else if (!info.running) {
-        status = await this.stopped(container);
+        status = await this.stopped(container, declared);
       } else {
         status = { state: (await this.isReady(container, image)) ? 'ready' : 'starting' };
       }

@@ -3,15 +3,17 @@
 # a port forwarder for the Vite dev server.
 FROM node:26.12.1-bookworm
 
-# The command-line client of each database on the catalog's list of service images (PostgreSQL 17
-# and MySQL 8.4), so the player can look at a service's data from the workspace's terminal:
-# psql "$DATABASE_URL", or mysql (it reads MYSQL_HOST and MYSQL_TCP_PORT, which a MySQL project
-# declares; it takes no URL). Each comes from its database's own package repository, to be the same
-# major version as the server. Installed before GnuPG is removed below.
+# The command-line client of each service on the catalog's list of service images (PostgreSQL 17,
+# MySQL 8.4 and Redis 8), so the player can look at a service's data from the workspace's terminal:
+# psql "$DATABASE_URL", mysql (it reads MYSQL_HOST and MYSQL_TCP_PORT, which a MySQL project
+# declares; it takes no URL), or redis-cli -u "$REDIS_URL". The database clients come from their
+# database's own package repository, to be the same major version as the server; redis-cli comes
+# from Debian (redis-tools, version 7.0, measured against the server 8: the commands a player
+# types are the same). Installed before GnuPG is removed below.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends postgresql-common ca-certificates \
  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
- && apt-get install -y --no-install-recommends postgresql-client-17 \
+ && apt-get install -y --no-install-recommends postgresql-client-17 redis-tools \
  && rm -rf /var/lib/apt/lists/*
 
 # MySQL's own repository, its 8.4 LTS series. The signing key is checked against the fingerprint

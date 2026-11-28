@@ -32,6 +32,13 @@ assumes a project name or a ticket count: everything comes from the catalog, the
 - Node.js 26.12.1, git, Docker Desktop (or Docker Engine on Linux), the GitHub CLI (`gh`) logged in
   to the `bug-detective-project` organization.
 - The desktop checked out and running from source (see the [README](../README.md)).
+- **Mocks first.** Before any code, the project's screens exist as static mocks opened in the
+  browser, at desktop width, 768px and 375px, and are approved there. The running app (a preview
+  of `main`) is approved again before its tickets are built.
+- **A palette no other project uses.** The proposed page, brand and supporting colors are checked
+  against the palette table of the planning documents ("Paletas dos projetos" in Sementes de
+  Tickets), the comparison is shown in the mocks, and the project's row is added to the table when
+  the palette is approved.
 - **Agree on the project's name and id before creating anything.** The id is lowercase, starts with
   a letter and uses only letters, digits and dashes (`inventory`, `task-board`); it is the
   repository's name, the catalog's `id` and `bugDetective.project.id`.
@@ -175,9 +182,9 @@ manifest.json          written by bd publish (step 7)
 `database`, up to 60 characters each) are optional; the Projects card leaves out what is missing.
 `bd` copies them into `manifest.json`.
 
-#### Services (a database for the project)
+#### Services (a database or a cache for the project)
 
-A project whose code needs a database declares it in the same `bugDetective.project`:
+A project whose code needs a database or a cache declares it in the same `bugDetective.project`:
 
 ```json
 "services": {
@@ -190,10 +197,29 @@ A project whose code needs a database declares it in the same `bugDetective.proj
 }
 ```
 
-- `image` comes from the catalog's list of allowed images (`postgres:17`, and `mysql:8.4` since
-  catalog 1.8.0, whose default server needs `"memory": "512m"`); a new image enters by pull
-  request to the catalog. The rules and the limits (up to 4 services, 64 MB to 1 GB
+- `image` comes from the catalog's list of allowed images (`postgres:17`; `mysql:8.4` since
+  catalog 1.8.0, whose default server needs `"memory": "512m"`; `redis:8` since catalog 1.10.0);
+  a new image enters by pull request to the catalog.
+- `args` (optional, catalog 1.10.0) are arguments for the server of the image, as a list of
+  texts. The program is fixed by the catalog (`postgres`, `mysqld`, `redis-server`): the project
+  only adds to it, and a few options stay with the app (the port, the data directory, the listen
+  address, the user; `bd validate` and `bd catalog-check` refuse them). Redis takes its password
+  only this way, and a limit keeps it inside its container's memory:
+
+  ```json
+  "cache": {
+    "image": "redis:8",
+    "memory": "128m",
+    "args": ["--requirepass", "shop", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru"],
+    "variables": { "REDIS_URL": "redis://default:shop@{{host}}:{{port}}" }
+  }
+  ```
+
+  The address names the user, `default`: the `redis-cli` of the workspace refuses
+  `redis://:shop@…`, which other clients accept. Changing the arguments recreates the service's
+  container the next time it starts; its data stays. A server that refuses an argument shows on the Dashboard with the last line of its log. The rules and the limits (up to 4 services, 64 MB to 1 GB
   each, a memory peak of 8 GB) are in the catalog's README, "Project services".
+
 - The app starts each service in its own container next to the workspace, on the project's
   internal network (no internet, no published port), and sets the `variables` on the workspace
   with the service name as `{{host}}`: the dev server, the terminals and VS Code all see
@@ -209,9 +235,10 @@ A project whose code needs a database declares it in the same `bugDetective.proj
 - When `db:reset` fails, "Try again" on the Dashboard recreates the services first; "Recreate
   services" does the same for a service that does not start or ran out of memory.
 - **Looking at the data.** Three ways, all optional for the player:
-  - the workspace's terminal has the database's own client: `psql "$DATABASE_URL"`, or `mysql`,
-    which takes no URL: a MySQL project also declares `"MYSQL_HOST": "{{host}}"` and
-    `"MYSQL_TCP_PORT": "{{port}}"`, which the client reads, so `mysql -u root -p <database>` works;
+  - the workspace's terminal has the service's own client: `psql "$DATABASE_URL"`,
+    `redis-cli -u "$REDIS_URL"`, or `mysql`, which takes no URL: a MySQL project also declares
+    `"MYSQL_HOST": "{{host}}"` and `"MYSQL_TCP_PORT": "{{port}}"`, which the client reads, so
+    `mysql -u root -p <database>` works;
   - `"publish": true` on a service also publishes its port on the player's computer, on
     `127.0.0.1` only and on a free port (the service's own when it is free); the Dashboard shows
     it next to the service (`localhost:5432`), for the player's own database tools;
@@ -221,7 +248,8 @@ A project whose code needs a database declares it in the same `bugDetective.proj
 - The tests of `main` that need a service run through `bd with-services` (see the `ci.yml` of
   step 1), against a database of their own, never the one the dev server uses.
 - A project with services needs `minAppVersion` 1.2.0 in the catalog; one with MySQL needs 1.3.0,
-  whose workspace image carries the `mysql` client.
+  whose workspace image carries the `mysql` client; one with Redis or with `args` needs 1.4.0,
+  the first app that passes the arguments and whose workspace image carries `redis-cli`.
 
 ### Ports
 
