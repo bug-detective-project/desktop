@@ -409,7 +409,7 @@
       "gate2FailedByType": {
         "fix": "The reported bug is still unresolved. The app still shows the behavior described in the ticket.",
         "build": "The ticket is not delivered yet. Part of what it asks for is still missing or does not work.",
-        "refactor": "The refactoring is not there yet. The behavior is intact, but the code has not reached the goal of the ticket.",
+        "refactor": "The refactoring is not there yet. Either the behavior changed or the code has not reached the goal of the ticket; the tests below say which.",
         "optimize": "The goal of the ticket is not reached yet.",
         "upgrade": "The upgrade is not complete yet. Part of the code still depends on the old version."
       },
