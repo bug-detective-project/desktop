@@ -19,6 +19,7 @@ import { DockerRuntime } from '../../src/main/runtime.ts';
 import { LocalContentSource } from '../../src/main/services/content/local.ts';
 import { PackageStore } from '../../src/main/services/content/store.ts';
 import { Docker } from '../../src/main/services/docker.ts';
+import { ProjectServices } from '../../src/main/services/project-services.ts';
 import { runCommand } from '../../src/main/services/process.ts';
 import { ReviewStore } from '../../src/main/services/review/store.ts';
 import { StateStore } from '../../src/main/services/state.ts';
@@ -29,6 +30,7 @@ const root = resolve(import.meta.dirname, '..', '..');
 const PREFIX = 'bugdetective-services-test';
 const platform = currentPlatform();
 const REFERENCE = SERVICE_IMAGES['postgres:17']!.reference;
+const REDIS = SERVICE_IMAGES['redis:8']!.reference;
 // A project id of its own: the last test removes everything labelled with the project, and the
 // other test files play the notes fixture under its own id, sharing its QA image.
 const PROJECT = 'svcnotes';
@@ -55,6 +57,8 @@ let runtime: DockerRuntime;
 let game: Game;
 /** The computer already had the image: then it is the player's and the app must leave it. */
 let hadImage = false;
+/** The same for the Redis image the cache tests run. */
+let hadRedis = false;
 let imagesFile: string;
 /** Every line the game logged, QA output included. */
 const logLines: string[] = [];
@@ -108,6 +112,7 @@ beforeAll(async () => {
   if (!cli) throw new Error('The docker CLI was not found');
   docker = new Docker(cli, runCommand);
   hadImage = await docker.imageExists(REFERENCE);
+  hadRedis = await docker.imageExists(REDIS);
   imagesFile = join(dir, 'service-images.json');
   runtime = new DockerRuntime(platform, {
     contextRoot: join(root, 'build', 'docker'),
@@ -141,9 +146,17 @@ afterAll(async () => {
     .filter(Boolean)) {
     await docker.removeImage(image, { force: true }).catch(() => {});
   }
+  // The cache tests remove what they start; this is for a run that stopped in the middle of one.
+  for (const name of ['cache', 'badcache']) {
+    await docker.removeContainer(`${PREFIX}-svc-${PROJECT}-${name}`);
+    await docker.removeVolume(`${PREFIX}-svcdata-${PROJECT}-${name}-0`).catch(() => {});
+  }
   // The service image goes only when this test brought it.
   if (!hadImage && (await docker.imageExists(REFERENCE))) {
     await docker.removeImage(REFERENCE, { force: true }).catch(() => {});
+  }
+  if (!hadRedis && (await docker.imageExists(REDIS))) {
+    await docker.removeImage(REDIS, { force: true }).catch(() => {});
   }
   await rm(dir, { recursive: true, force: true });
 });
@@ -212,6 +225,80 @@ describe("a project's services with real Docker", () => {
     // And the client of the other database on the catalog's list, of the same major version as its server.
     const mysql = await docker.exec(container, ['mysql', '--version'], { user: 'node' });
     expect(mysql.stdout.toString('utf8')).toMatch(/Ver 8\.4\./);
+    // And the client of the cache on the list.
+    expect((await docker.exec(container, ['redis-cli', '--version'], { user: 'node' })).code).toBe(0);
+  });
+
+  describe('a service with arguments (the Redis of a project that declares a password)', () => {
+    /** One more service of the project, next to the workspace, removed when its test ends. */
+    const extra = (name: string, args: string[]) => ({
+      container: `${PREFIX}-svc-${PROJECT}-${name}`,
+      volume: `${PREFIX}-svcdata-${PROJECT}-${name}-0`,
+      services: new ProjectServices({
+        docker,
+        prefix: PREFIX,
+        project: PROJECT,
+        network: NETWORK,
+        services: {
+          [name]: { image: 'redis:8', memory: '128m', args, variables: { REDIS_URL: 'redis://{{host}}:{{port}}' } },
+        },
+      }),
+    });
+    const remove = async (service: { container: string; volume: string }) => {
+      await docker.removeContainer(service.container);
+      await docker.removeVolume(service.volume).catch(() => {});
+    };
+
+    beforeAll(async () => {
+      if (!hadRedis) {
+        expect((await docker.run(['pull', REDIS], { timeoutMs: 300_000 })).code).toBe(0);
+      }
+    });
+
+    it('runs a Redis with a password, ready and reachable only with it', async () => {
+      const cache = extra('cache', [
+        '--requirepass',
+        'cartworks',
+        '--maxmemory',
+        '96mb',
+        '--maxmemory-policy',
+        'allkeys-lru',
+      ]);
+      try {
+        expect(await cache.services.ensureRunning()).toEqual([{ name: 'cache', image: 'redis:8', state: 'ready' }]);
+        const ping = async (url: string) => {
+          const answer = await docker.exec(runtime.names.container, ['redis-cli', '-u', url, 'ping'], {
+            user: 'node',
+            timeoutMs: 30_000,
+          });
+          return `${answer.stdout.toString('utf8')}${answer.stderr}`;
+        };
+        expect(await ping('redis://cache:6379')).toContain('NOAUTH');
+        // The address names the user ("default"): the redis-cli of the workspace (7.0) sends an empty
+        // user name for "redis://:password@host", which the server refuses.
+        expect(await ping('redis://default:cartworks@cache:6379')).toMatch(/^PONG$/m);
+        // The limit the project declared is the one the server runs with.
+        const limit = await docker.exec(
+          runtime.names.container,
+          ['redis-cli', '-u', 'redis://default:cartworks@cache:6379', 'config', 'get', 'maxmemory'],
+          { user: 'node' },
+        );
+        expect(limit.stdout.toString('utf8')).toContain(String(96 * 1024 * 1024));
+      } finally {
+        await remove(cache);
+      }
+    });
+
+    it('reports a service whose argument the server refuses, with its log', async () => {
+      const bad = extra('badcache', ['--maxmemoryy', '96mb']);
+      try {
+        const [status] = await bad.services.ensureRunning();
+        expect(status).toMatchObject({ name: 'badcache', state: 'failed' });
+        expect(status!.reason).toContain('maxmemoryy');
+      } finally {
+        await remove(bad);
+      }
+    });
   });
 
   it('records the image as its own only when it pulled it', async () => {
