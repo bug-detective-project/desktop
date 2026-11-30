@@ -138,6 +138,10 @@ export async function dragCard(page: Page, ticket: number, column: 'inProgress' 
           { timeout: 3000 },
         )
         .toBe(true);
+      // Registered by its task alone: the card moves when the task is over, and callers count on the move.
+      if ((await card.getAttribute('data-status')) === before.status && (await card.textContent()) === before.text) {
+        await expect(card).not.toHaveAttribute('data-status', before.status ?? '', { timeout: 5 * 60_000 });
+      }
       return;
     } catch {
       console.warn(`drag of card ${ticket} to ${column} was not registered (attempt ${attempt}), retrying`);
