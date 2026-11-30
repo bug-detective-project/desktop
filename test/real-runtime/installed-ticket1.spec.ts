@@ -50,70 +50,79 @@ test('the installed app plays ticket 1 end to end on a clean profile', async () 
     executablePath: executablePath!,
     env: { ...process.env, BUGDETECTIVE_USER_DATA: userData },
   });
-  const page = await app.firstWindow();
-  const versions = await app.evaluate(({ app: electronApp }) => ({
-    packaged: electronApp.isPackaged,
-    path: electronApp.getAppPath(),
-  }));
-  expect(versions.packaged).toBe(true);
-  log(`installed app: ${versions.path}`);
+  try {
+    const page = await app.firstWindow();
+    const versions = await app.evaluate(({ app: electronApp }) => ({
+      packaged: electronApp.isPackaged,
+      path: electronApp.getAppPath(),
+    }));
+    expect(versions.packaged).toBe(true);
+    log(`installed app: ${versions.path}`);
 
-  for (const id of ['docker', 'wsl', 'vscode', 'devcontainers']) {
-    await expect(page.getByTestId(`check-${id}`)).toHaveAttribute('data-status', 'ok', { timeout: 60_000 });
-  }
-  await page.getByTestId('start-playing').click();
-  await finishOnboarding(page);
-
-  const install = async () => {
-    await page.getByTestId('nav-dashboard').click();
-    const report = await page.evaluate(() => window.bugDetective.refreshEnvironment());
-    if (!report.ready) {
-      await expect(page.getByTestId('environment-panel')).toBeVisible();
-      await page.getByTestId('install-environment').click();
-      const modal = page.getByTestId('install-modal');
-      await expect(modal.getByTestId('install-modal-close')).toBeVisible({ timeout: 30 * 60_000 });
-      await expect(modal.getByTestId('install-modal-error')).toHaveCount(0);
-      await modal.getByTestId('install-modal-close').click();
-      await expect(page.getByTestId('environment-panel')).toHaveCount(0);
+    for (const id of ['docker', 'wsl', 'vscode', 'devcontainers']) {
+      await expect(page.getByTestId(`check-${id}`)).toHaveAttribute('data-status', 'ok', { timeout: 60_000 });
     }
-  };
-  await install();
-  await takeNextTicket(page, 'front');
-  await expect(page.getByTestId('board')).toBeVisible({ timeout: 5 * 60_000 });
-  await expect(page.getByTestId('card-1')).toHaveAttribute('data-status', 'todo', { timeout: 120_000 });
-  await install();
-  log('ticket 1 unlocked, environment ready');
+    await page.getByTestId('start-playing').click();
+    await finishOnboarding(page);
 
-  await page.getByTestId('nav-board').click();
-  const card = page.getByTestId('card-1');
-  await card.dragTo(page.getByTestId('column-inProgress'));
-  await expect(card).toHaveAttribute('data-status', 'inProgress');
-  await card.dragTo(page.getByTestId('column-inQa'));
-  await expect(card.or(page.getByTestId('toast-error'))).toBeVisible();
-  await page.waitForTimeout(15_000);
-  if ((await card.getAttribute('data-status')) !== 'inQa') {
-    log(
-      `move refused: ${await page.getByTestId('toast-error').allTextContents()} / ${await page.getByTestId('toast-info').allTextContents()}`,
-    );
+    const install = async () => {
+      await page.getByTestId('nav-dashboard').click();
+      const report = await page.evaluate(() => window.bugDetective.refreshEnvironment());
+      if (!report.ready) {
+        await expect(page.getByTestId('environment-panel')).toBeVisible();
+        await page.getByTestId('install-environment').click();
+        const modal = page.getByTestId('install-modal');
+        await expect(modal.getByTestId('install-modal-close')).toBeVisible({ timeout: 30 * 60_000 });
+        await expect(modal.getByTestId('install-modal-error')).toHaveCount(0);
+        await modal.getByTestId('install-modal-close').click();
+        await expect(page.getByTestId('environment-panel')).toHaveCount(0);
+      }
+    };
+    await install();
+    await takeNextTicket(page, 'front');
+    await expect(page.getByTestId('board')).toBeVisible({ timeout: 5 * 60_000 });
+    await expect(page.getByTestId('card-1')).toHaveAttribute('data-status', 'todo', { timeout: 120_000 });
+    await install();
+    log('ticket 1 unlocked, environment ready');
+
+    await page.getByTestId('nav-board').click();
+    const card = page.getByTestId('card-1');
+    await card.dragTo(page.getByTestId('column-inProgress'));
+    await expect(card).toHaveAttribute('data-status', 'inProgress');
+    await card.dragTo(page.getByTestId('column-inQa'));
+    await expect(card.or(page.getByTestId('toast-error'))).toBeVisible();
+    await page.waitForTimeout(15_000);
+    if ((await card.getAttribute('data-status')) !== 'inQa') {
+      log(
+        `move refused: ${await page.getByTestId('toast-error').allTextContents()} / ${await page.getByTestId('toast-info').allTextContents()}`,
+      );
+    }
+    await expect(card).toHaveAttribute('data-status', 'inQa');
+    await expect(card).toHaveAttribute('data-status', 'inProgress', { timeout: 10 * 60_000 });
+    await card.click();
+    await page.getByTestId('tab-qa').click();
+    await expect(page.getByTestId('qa-comment').first()).toHaveAttribute('data-kind', 'gate2Failed');
+    await page.getByTestId('close-panel').click();
+    log('QA on the buggy stage: Gate 2 failed');
+
+    const patch = await readFile(join(supportdeskQa, 'tickets', 'front-1', 'reference.patch'));
+    execFileSync(DOCKER, ['exec', '-i', '-u', 'node', '-w', WORKSPACE, CONTAINER, 'git', 'apply', '-'], {
+      input: patch,
+    });
+    await card.dragTo(page.getByTestId('column-inQa'));
+    await expect(card).toHaveAttribute('data-status', 'inQa');
+    await expect(card).toHaveAttribute('data-status', 'codeReview', { timeout: 10 * 60_000 });
+    await card.click();
+    await page.getByTestId('open-review').click();
+    await page.getByTestId('accept-review').click();
+    await expect(card).toHaveAttribute('data-status', 'done');
+    log('QA passed, review accepted, ticket 1 Done');
+    await closeAttachedWindows();
+    await app.close();
+  } finally {
+    // A failure anywhere must not leave a VS Code window attached when closing the app stops the
+    // workspace: it would show VS Code's "connection lost" dialog. The windows are closed first.
+    await closeAttachedWindows().catch((error: Error) => log(error.message));
+    await app.close().catch(() => {});
   }
-  await expect(card).toHaveAttribute('data-status', 'inQa');
-  await expect(card).toHaveAttribute('data-status', 'inProgress', { timeout: 10 * 60_000 });
-  await card.click();
-  await page.getByTestId('tab-qa').click();
-  await expect(page.getByTestId('qa-comment').first()).toHaveAttribute('data-kind', 'gate2Failed');
-  await page.getByTestId('close-panel').click();
-  log('QA on the buggy stage: Gate 2 failed');
-
-  const patch = await readFile(join(supportdeskQa, 'tickets', 'front-1', 'reference.patch'));
-  execFileSync(DOCKER, ['exec', '-i', '-u', 'node', '-w', WORKSPACE, CONTAINER, 'git', 'apply', '-'], { input: patch });
-  await card.dragTo(page.getByTestId('column-inQa'));
-  await expect(card).toHaveAttribute('data-status', 'inQa');
-  await expect(card).toHaveAttribute('data-status', 'codeReview', { timeout: 10 * 60_000 });
-  await card.click();
-  await page.getByTestId('open-review').click();
-  await page.getByTestId('accept-review').click();
-  await expect(card).toHaveAttribute('data-status', 'done');
-  log('QA passed, review accepted, ticket 1 Done');
-  await closeAttachedWindows();
-  await app.close();
 });
