@@ -112,24 +112,36 @@ export async function startFirstTicket(page: Page): Promise<void> {
   await page.getByTestId('card-1').waitFor();
 }
 
+/** The task the app runs for a move: starting a ticket resets the workspace and reseeds the data first. */
+const MOVE_TASK = { inProgress: 'starting', inQa: 'qa' } as const;
+
 /**
- * Drags a card to an allowed column and checks that the board reacted (status or attempt count
- * changed). Native HTML5 drag and drop driven by Playwright occasionally loses a drop; the drag
- * is retried and the retry is logged, so the flake stays visible in the output.
+ * Drags a card to an allowed column and checks that the board reacted: its status or attempt
+ * count changed, or the app started the move's own task (a project whose data takes seconds to
+ * reseed moves the card only when the start is over). Native HTML5 drag and drop driven by
+ * Playwright occasionally loses a drop; the drag is retried and the retry is logged, so the flake
+ * stays visible in the output.
  */
 export async function dragCard(page: Page, ticket: number, column: 'inProgress' | 'inQa'): Promise<void> {
   const card = page.getByTestId(`card-${ticket}`);
-  const before = { status: await card.getAttribute('data-status'), text: await card.textContent() };
+  const busy = () => page.evaluate(async () => (await window.bugDetective.snapshot()).busy);
+  const before = { status: await card.getAttribute('data-status'), text: await card.textContent(), busy: await busy() };
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     await card.dragTo(page.getByTestId(`column-${column}`));
     try {
       await expect
         .poll(
           async () =>
-            (await card.getAttribute('data-status')) !== before.status || (await card.textContent()) !== before.text,
+            (await card.getAttribute('data-status')) !== before.status ||
+            (await card.textContent()) !== before.text ||
+            (before.busy !== MOVE_TASK[column] && (await busy()) === MOVE_TASK[column]),
           { timeout: 3000 },
         )
         .toBe(true);
+      // Registered by its task alone: the card moves when the task is over, and callers count on the move.
+      if ((await card.getAttribute('data-status')) === before.status && (await card.textContent()) === before.text) {
+        await expect(card).not.toHaveAttribute('data-status', before.status ?? '', { timeout: 5 * 60_000 });
+      }
       return;
     } catch {
       console.warn(`drag of card ${ticket} to ${column} was not registered (attempt ${attempt}), retrying`);
