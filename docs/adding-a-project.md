@@ -35,6 +35,9 @@ assumes a project name or a ticket count: everything comes from the catalog, the
 - **Mocks first.** Before any code, the project's screens exist as static mocks opened in the
   browser, at desktop width, 768px and 375px, and are approved there. The running app (a preview
   of `main`) is approved again before its tickets are built.
+- **A look of its own, from a `DESIGN.md`.** The mocks follow a `DESIGN.md` of
+  [awesome-design-md](https://github.com/VoltAgent/awesome-design-md) that no other project uses,
+  adapted for an internal tool: see [The look of each game project](project-designs.md).
 - **A palette no other project uses.** The proposed page, brand and supporting colors are checked
   against the palette table of the planning documents ("Paletas dos projetos" in Sementes de
   Tickets), the comparison is shown in the mocks, and the project's row is added to the table when
