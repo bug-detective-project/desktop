@@ -40,13 +40,18 @@ site. Coding agents read it and build screens that follow it.
 - **Open fonts, bundled.** Use the open substitute the reference names for its proprietary fonts,
   installed from the npm registry (`@fontsource-variable/*`) under the project's
   [dependency rules](adding-a-project.md#rules-every-project-follows): no font loaded from the web.
+  Load them so they never swap in after the first paint (in Next.js, `next/font/local` with
+  `display: 'optional'`): a late font re-wraps text and moves the layout, which a gate that measures
+  layout shift counts against the player (it failed `front-2` of PulseBoard).
 - **Contrast.** Every text reaches WCAG AA (4.5:1). Some references have text colors below it
   (Linear's `ink-tertiary` is 3.3:1 on its panels): those are kept for borders and decoration only.
 - **A palette no other project uses**, checked against the palette table of the planning
   documents, as before.
 - **Licenses.** The repository is MIT, but a file may carry its own lines: Mixpanel's names a
   getdesign.md license and asks to keep its `analyzedBy`, `source` and `license` lines. Read the
-  front matter of the chosen file and keep what it asks for in the project's `DESIGN.md`.
+  front matter of the chosen file and keep what it asks for in the project's `DESIGN.md`. A copy of
+  a reference file or a font kept in this repository goes with its license and author (see
+  [designs/pulseboard/README.md](designs/pulseboard/README.md)).
 
 ## The projects
 
