@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PulseBoard · Overview (mock, strict Linear DESIGN.md)</title>
+    <!--
+  Mock that follows design-md/linear.app/DESIGN.md token by token
+  (https://github.com/VoltAgent/awesome-design-md, front matter: version alpha, name "Linear-design-analysis").
+  The file carries no license or analyzedBy line.
+  Fonts: the file's own open substitutes (Inter for Linear Display / Linear Text; JetBrains Mono for Linear Mono).
+-->
+    <style>
+      @font-face {
+        font-family: 'Inter';
+        src: url(fonts/inter-latin-wght-normal.woff2) format('woff2-variations');
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: 'JetBrains Mono';
+        src: url(fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2-variations');
+        font-weight: 100 800;
+      }
+
+      :root {
+        --primary: #5e6ad2;
+        --on-primary: #ffffff;
+        --primary-hover: #828fff;
+        --primary-focus: #5e69d1;
+        --ink: #f7f8f8;
+        --ink-muted: #d0d6e0;
+        --ink-subtle: #8a8f98;
+        --ink-tertiary: #62666d;
+        --canvas: #010102;
+        --surface-1: #0f1011;
+        --surface-2: #141516;
+        --surface-3: #18191a;
+        --surface-4: #191a1b;
+        --hairline: #23252a;
+        --hairline-strong: #34343a;
+        --hairline-tertiary: #3e3e44;
+        --success: #27a644;
+        --sans: 'Inter', 'SF Pro Display', -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: var(--canvas);
+        color: var(--ink);
+        font: 400 16px/1.5 var(--sans);
+        letter-spacing: -0.05px;
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      /* typography tokens */
+      .display-md {
+        font-size: 40px;
+        font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: -1px;
+      }
+      .headline {
+        font-size: 28px;
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: -0.6px;
+      }
+      .card-title {
+        font-size: 22px;
+        font-weight: 500;
+        line-height: 1.25;
+        letter-spacing: -0.4px;
+      }
+      .subhead {
+        font-size: 20px;
+        font-weight: 400;
+        line-height: 1.4;
+        letter-spacing: -0.2px;
+      }
+      .body-lg {
+        font-size: 18px;
+        font-weight: 400;
+        line-height: 1.5;
+        letter-spacing: -0.1px;
+      }
+      .body-sm {
+        font-size: 14px;
+        line-height: 1.5;
+        letter-spacing: 0;
+      }
+      .caption {
+        font-size: 12px;
+        line-height: 1.4;
+        letter-spacing: 0;
+      }
+      .eyebrow {
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.3;
+        letter-spacing: 0.4px;
+        color: var(--ink-subtle);
+      }
+      .mono {
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.5;
+        letter-spacing: 0;
+      }
+      .muted {
+        color: var(--ink-muted);
+      }
+      .subtle {
+        color: var(--ink-subtle);
+      }
+      .tertiary {
+        color: var(--ink-tertiary);
+      }
+
+      /* buttons: 8px corners, 8px 14px, never pill */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        font: 500 14px/1.2 var(--sans);
+        letter-spacing: 0;
+        white-space: nowrap;
+        border: 1px solid transparent;
+      }
+      .btn.primary {
+        background: var(--primary);
+        color: var(--on-primary);
+      }
+      .btn.secondary {
+        background: var(--surface-1);
+        color: var(--ink);
+        border-color: var(--hairline);
+      }
+      .btn.tertiary {
+        background: var(--canvas);
+        color: var(--ink);
+      }
+      .btn svg {
+        color: var(--ink-subtle);
+      }
+      .btn.primary svg {
+        color: var(--on-primary);
+      }
+
+      /* top-nav: 56px canvas, mark left, links centred, secondary + primary pair right */
+      .nav {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--canvas);
+        border-bottom: 1px solid var(--hairline);
+      }
+      .nav-in {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 0 32px;
+        height: 56px;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: -0.2px;
+      }
+      .brand .mark {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: var(--primary);
+        display: grid;
+        place-items: center;
+        color: var(--on-primary);
+      }
+      .brand small {
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--ink-subtle);
+        letter-spacing: 0;
+      }
+      .links {
+        display: flex;
+        gap: 4px;
+        font-size: 14px;
+      }
+      .links a {
+        padding: 6px 12px;
+        border-radius: 6px;
+        color: var(--ink-subtle);
+      }
+      .links a.on {
+        color: var(--ink);
+        background: var(--surface-3);
+      }
+      .nav-right {
+        justify-self: end;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 9999px;
+        background: var(--surface-4);
+        border: 1px solid var(--hairline-strong);
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--ink-muted);
+      }
+      .who {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        color: var(--ink-muted);
+        margin-right: 8px;
+      }
+
+      .wrap {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 0 32px;
+      }
+
+      /* page head */
+      .head {
+        padding: 32px 0 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 24px;
+      }
+      .head h1 {
+        margin: 8px 0 8px;
+      }
+
+      /* pricing-tab pill toggle, used as the period selector */
+      .tabs {
+        display: inline-flex;
+        padding: 4px;
+        gap: 2px;
+        border-radius: 9999px;
+        background: var(--canvas);
+        border: 1px solid var(--hairline);
+      }
+      .tabs span {
+        padding: 6px 14px;
+        border-radius: 9999px;
+        font: 500 14px/1.2 var(--sans);
+        color: var(--ink-subtle);
+      }
+      .tabs span.on {
+        background: var(--surface-2);
+        color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--hairline-strong);
+      }
+
+      /* lifted panels: surface ladder + hairline, faint white top edge, no drop shadow */
+      .panel {
+        background: var(--surface-1);
+        border: 1px solid var(--hairline);
+        border-radius: 12px;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      }
+      .panel.shot {
+        border-radius: 16px;
+      }
+      .pad {
+        padding: 24px;
+      }
+
+      /* product-screenshot card: the protagonist */
+      .shot-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 24px;
+        border-bottom: 1px solid var(--hairline);
+      }
+      .crumbs {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--ink-subtle);
+      }
+      .crumbs b {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-bottom: 1px solid var(--hairline);
+      }
+      .kpis > div {
+        padding: 24px;
+      }
+      .kpis > div + div {
+        border-left: 1px solid var(--hairline);
+      }
+      .kpi-value {
+        font-size: 40px;
+        font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: -1px;
+        margin: 12px 0 12px;
+      }
+      .kpi-value small {
+        font-size: 22px;
+        font-weight: 500;
+        letter-spacing: -0.4px;
+        color: var(--ink-subtle);
+      }
+      .kpi-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .spark {
+        display: block;
+        width: 140px;
+        height: 32px;
+      }
+
+      /* status-badge pills */
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 8px;
+        border-radius: 9999px;
+        background: var(--surface-2);
+        color: var(--ink-muted);
+        font-size: 12px;
+        line-height: 1.4;
+        border: 1px solid var(--hairline);
+        white-space: nowrap;
+      }
+      .badge .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 9999px;
+        background: var(--ink-subtle);
+      }
+      .badge.ok {
+        color: var(--success);
+      }
+      .badge.ok .dot {
+        background: var(--success);
+      }
+
+      .chart-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        padding: 24px 24px 0;
+      }
+      .legend {
+        display: flex;
+        gap: 24px;
+        padding: 8px 24px 24px;
+      }
+      .legend span {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .sw {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        display: inline-block;
+      }
+
+      /* grids */
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      .grid-main {
+        display: grid;
+        grid-template-columns: 1.7fr 1fr;
+        gap: 24px;
+        align-items: stretch;
+      }
+      .regions {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .regions .list-row {
+        border-bottom: 0;
+        padding: 24px;
+      }
+      .regions .list-row + .list-row {
+        border-left: 1px solid var(--hairline);
+      }
+      .stack {
+        display: grid;
+        gap: 24px;
+      }
+      .section {
+        margin-top: 24px;
+      }
+      .section-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        margin-bottom: 16px;
+      }
+
+      /* notices as feature cards */
+      .notice {
+        display: grid;
+        grid-template-columns: 32px 1fr;
+        gap: 16px;
+      }
+      .notice .ico {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: var(--surface-3);
+        border: 1px solid var(--hairline-strong);
+        display: grid;
+        place-items: center;
+        color: var(--ink-muted);
+      }
+      .notice .card-title {
+        font-size: 16px;
+        font-weight: 500;
+        letter-spacing: -0.05px;
+        line-height: 1.5;
+      }
+
+      /* the goal panel */
+      .banner {
+        padding: 24px;
+        display: grid;
+        grid-template-columns: 1.1fr 1fr;
+        gap: 48px;
+        align-items: center;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border: 1px solid var(--hairline);
+        border-radius: 12px;
+        background: var(--canvas);
+      }
+      .stats > div {
+        padding: 24px;
+      }
+      .stats > div + div {
+        border-left: 1px solid var(--hairline);
+      }
+      .stat {
+        font-size: 28px;
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: -0.6px;
+      }
+      .meter {
+        margin-top: 24px;
+        height: 6px;
+        border-radius: 9999px;
+        background: var(--surface-3);
+        border: 1px solid var(--hairline);
+        position: relative;
+      }
+      .meter i {
+        position: absolute;
+        left: 0;
+        top: -1px;
+        bottom: -1px;
+        width: 78%;
+        border-radius: 9999px;
+        background: var(--ink-muted);
+      }
+      .meter-scale {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 8px;
+      }
+
+      /* changelog-row tables */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        text-align: left;
+        padding: 12px 24px;
+        border-bottom: 1px solid var(--hairline);
+        color: var(--ink-subtle);
+        font: 500 13px/1.3 var(--sans);
+        letter-spacing: 0.4px;
+      }
+      td {
+        padding: 14px 24px;
+        border-bottom: 1px solid var(--hairline);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      .num {
+        text-align: right;
+      }
+      .list-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 8px 16px;
+        padding: 18px 24px;
+        border-bottom: 1px solid var(--hairline);
+        align-items: center;
+      }
+      .list-row:last-child {
+        border-bottom: 0;
+      }
+      .track {
+        grid-column: 1 / -1;
+        height: 4px;
+        background: var(--surface-3);
+        border-radius: 9999px;
+      }
+      .track i {
+        display: block;
+        height: 100%;
+        border-radius: 9999px;
+        background: var(--hairline-tertiary);
+      }
+      .track i.top {
+        background: var(--ink-muted);
+      }
+      .panel-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 20px 24px;
+        border-bottom: 1px solid var(--hairline);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="nav">
+      <div class="nav-in">
+        <div class="brand">
+          <span class="mark"
+            ><svg
+              width="14"
+              height="14"
+              viewBox="0 0 22 22"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M2 12h4l3-7 4 12 3-5h4" /></svg
+          ></span>
+          PulseBoard <small>Harbor &amp; Pine</small>
+        </div>
+        <nav class="links">
+          <a class="on" href="#">Overview</a><a href="#">Sales</a><a href="#">Customers</a><a href="#">Reports</a
+          ><a href="#">Settings</a>
+        </nav>
+        <div class="nav-right">
+          <span class="who"><span class="avatar">DC</span>Dana Castillo</span>
+          <a class="btn secondary" href="#"
+            >All regions
+            <svg width="10" height="10" viewBox="0 0 10 10">
+              <path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg
+          ></a>
+          <a class="btn primary" href="#">Export</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="head">
+        <div>
+          <h1 class="headline">Overview</h1>
+          <p class="body-sm subtle" style="margin-top: 4px">
+            Sales from Wednesday, February 16 to Tuesday, March 17 · all four regions ·
+            <span class="mono">updated 10:42</span>
+          </p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span class="caption tertiary">against the 30 days before</span>
+          <div class="tabs">
+            <span>Today</span><span>7 days</span><span class="on">30 days</span><span>90 days</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- indicators + chart -->
+      <section class="panel">
+        <div class="kpis">
+          <div>
+            <div class="eyebrow">Revenue</div>
+            <div class="kpi-value">$412,380</div>
+            <div class="kpi-row">
+              <span class="badge ok"><span class="dot"></span>↑ 12.4%</span
+              ><svg class="spark" id="sp1" viewBox="0 0 140 32" preserveAspectRatio="none"></svg>
+            </div>
+          </div>
+          <div>
+            <div class="eyebrow">Sales</div>
+            <div class="kpi-value">342</div>
+            <div class="kpi-row">
+              <span class="badge ok"><span class="dot"></span>↑ 4.0%</span
+              ><svg class="spark" id="sp2" viewBox="0 0 140 32" preserveAspectRatio="none"></svg>
+            </div>
+          </div>
+          <div>
+            <div class="eyebrow">Average sale</div>
+            <div class="kpi-value">$1,205<small>.79</small></div>
+            <div class="kpi-row">
+              <span class="badge"><span class="dot"></span>↓ 2.1%</span
+              ><svg class="spark" id="sp3" viewBox="0 0 140 32" preserveAspectRatio="none"></svg>
+            </div>
+          </div>
+        </div>
+        <div class="chart-head">
+          <div>
+            <h2 class="card-title">Sales by day</h2>
+            <p class="body-sm subtle" style="margin-top: 4px">
+              Every day of the period has a bar, also a day with no sale
+            </p>
+          </div>
+          <span class="badge"><span class="dot" style="background: var(--ink)"></span>Today, so far · $9,300</span>
+        </div>
+        <svg
+          id="chart"
+          viewBox="0 0 1230 280"
+          style="width: 100%; height: auto; display: block; padding: 16px 0 0"
+        ></svg>
+        <div class="legend caption subtle">
+          <span><i class="sw" style="background: var(--hairline-tertiary)"></i>Revenue of the day</span>
+          <span><i class="sw" style="background: var(--ink)"></i>Today, so far</span>
+          <span><i class="sw" style="border: 1px dashed var(--ink-tertiary)"></i>A day with no sale</span>
+          <span
+            ><i style="width: 16px; border-top: 1px dashed var(--ink-subtle); display: inline-block"></i>Daily pace for
+            the goal</span
+          >
+        </div>
+      </section>
+
+      <!-- notices: two feature cards -->
+      <section class="grid-2 section" style="margin-top: 24px">
+        <div class="panel pad notice">
+          <span class="ico"
+            ><svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M12 3 2.5 20h19z" />
+              <path d="M12 10v4.5M12 17.5v.01" /></svg
+          ></span>
+          <div>
+            <div style="display: flex; justify-content: space-between; gap: 12px; align-items: center">
+              <h3 class="card-title">Two days without a sale in Mountain</h3>
+              <span class="badge">Mountain</span>
+            </div>
+            <p class="body-sm subtle" style="margin-top: 4px">
+              Saturday 7 and Sunday 8 had no orders; the region usually sells on weekends.
+            </p>
+          </div>
+        </div>
+        <div class="panel pad notice">
+          <span class="ico"
+            ><svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M4 19V9M10 19V5M16 19v-7M22 19H2" /></svg
+          ></span>
+          <div>
+            <div style="display: flex; justify-content: space-between; gap: 12px; align-items: center">
+              <h3 class="card-title">West leads the month</h3>
+              <span class="badge">West</span>
+            </div>
+            <p class="body-sm subtle" style="margin-top: 4px">
+              34% of the revenue, with Maya Okafor first among the sellers.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- the goal -->
+      <section class="panel banner" style="margin-top: 24px">
+        <div>
+          <div class="eyebrow">March goal</div>
+          <h2 class="card-title" style="margin: 8px 0 6px">78% of $530,000, with 14 days to go</h2>
+          <p class="body-sm subtle" style="margin-bottom: 16px">$412,380 booked so far this month.</p>
+          <a class="btn secondary" href="#">Edit the goal</a>
+        </div>
+        <div>
+          <div class="stats">
+            <div>
+              <div class="stat">78%</div>
+              <div class="caption subtle" style="margin-top: 6px">reached so far</div>
+            </div>
+            <div>
+              <div class="stat">$117.6K</div>
+              <div class="caption subtle" style="margin-top: 6px">to go</div>
+            </div>
+            <div>
+              <div class="stat">$8.4K</div>
+              <div class="caption subtle" style="margin-top: 6px">a day to make it</div>
+            </div>
+          </div>
+          <div class="meter"><i></i></div>
+          <div class="meter-scale mono tertiary"><span>$0</span><span>$530,000</span></div>
+        </div>
+      </section>
+
+      <!-- latest sales + sellers / regions -->
+      <section class="grid-main section">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="card-title">Latest sales</h2>
+            <a class="btn secondary" href="#">All sales</a>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Seller</th>
+                <th>Region</th>
+                <th class="num">When</th>
+                <th class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Cedar Street Dental</td>
+                <td class="muted">Maya Okafor</td>
+                <td><span class="badge">West</span></td>
+                <td class="num mono subtle">10:42</td>
+                <td class="num" style="font-weight: 500">$2,418.00</td>
+              </tr>
+              <tr>
+                <td>Northgate Realty Group</td>
+                <td class="muted">Luis Bianchi</td>
+                <td><span class="badge">Northeast</span></td>
+                <td class="num mono subtle">10:15</td>
+                <td class="num" style="font-weight: 500">$1,096.50</td>
+              </tr>
+              <tr>
+                <td>Prairie Wind Logistics</td>
+                <td class="muted">Amara Kim</td>
+                <td><span class="badge">Midwest</span></td>
+                <td class="num mono subtle">09:58</td>
+                <td class="num" style="font-weight: 500">$3,740.25</td>
+              </tr>
+              <tr>
+                <td>Summit Pediatrics</td>
+                <td class="muted">Jonah Reyes</td>
+                <td><span class="badge">Mountain</span></td>
+                <td class="num mono subtle">09:31</td>
+                <td class="num" style="font-weight: 500">$612.80</td>
+              </tr>
+              <tr>
+                <td>Bayside Coworking</td>
+                <td class="muted">Maya Okafor</td>
+                <td><span class="badge">West</span></td>
+                <td class="num mono subtle">09:07</td>
+                <td class="num" style="font-weight: 500">$1,884.00</td>
+              </tr>
+              <tr>
+                <td>Hollis &amp; Grant LLP</td>
+                <td class="muted">Tessa Shaw</td>
+                <td><span class="badge">Northeast</span></td>
+                <td class="num mono subtle">Mon 16:50</td>
+                <td class="num" style="font-weight: 500">$955.40</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="card-title">Top sellers</h2>
+            <span class="caption subtle">30 days</span>
+          </div>
+          <div id="sellers"></div>
+        </div>
+      </section>
+
+      <section class="panel" style="margin-top: 24px">
+        <div class="panel-head">
+          <h2 class="card-title">By region</h2>
+          <span class="caption subtle">share of revenue</span>
+        </div>
+        <div id="regions" class="regions"></div>
+      </section>
+    </main>
+
+    <script>
+      const days = [
+        9800, 12400, 14100, 11800, 16200, 6400, 5200, 13900, 15800, 14600, 17100, 15200, 7800, 6100, 14800, 16900,
+        18400, 15600, 17800, 8200, 6900, 15100, 17400, 16000, 18800, 0, 0, 16400, 18200, 9300,
+      ];
+      const labels = [
+        'Feb 16',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        'Feb 23',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        'Mar 2',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        'Mar 9',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        'Mar 16',
+        '',
+      ];
+      function spark(id, pts) {
+        const el = document.getElementById(id),
+          max = Math.max(...pts),
+          min = Math.min(...pts);
+        const d = pts
+          .map(
+            (v, i) =>
+              `${i ? 'L' : 'M'}${((i / (pts.length - 1)) * 140).toFixed(1)},${(29 - ((v - min) / (max - min || 1)) * 26).toFixed(1)}`,
+          )
+          .join(' ');
+        el.innerHTML = `<path d="${d}" fill="none" stroke="#8a8f98" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`;
+      }
+      spark(
+        'sp1',
+        days.slice(0, 29).map((v) => v || 400),
+      );
+      spark(
+        'sp2',
+        [
+          12, 14, 15, 13, 17, 6, 5, 14, 16, 15, 18, 16, 8, 6, 15, 17, 19, 16, 18, 9, 7, 16, 18, 16, 19, 0.5, 0.5, 17,
+          18,
+        ],
+      );
+      spark(
+        'sp3',
+        [
+          1180, 1240, 1210, 1190, 1260, 1150, 1100, 1230, 1200, 1170, 1250, 1220, 1140, 1120, 1210, 1230, 1240, 1190,
+          1200, 1160, 1130, 1180, 1220, 1190, 1210, 1180, 1180, 1200, 1205,
+        ],
+      );
+
+      (function () {
+        const svg = document.getElementById('chart'),
+          W = 1206,
+          B = 236,
+          T = 12,
+          L = 72,
+          max = 20000;
+        const font = `font-family="Inter, sans-serif" font-size="12"`;
+        let out = '';
+        for (const g of [0, 5000, 10000, 15000, 20000]) {
+          const y = B - (g / max) * (B - T);
+          out += `<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="#23252a"/>`;
+          out += `<text x="${L - 12}" y="${y + 4}" text-anchor="end" ${font} fill="#62666d">${g ? '$' + g / 1000 + 'k' : '$0'}</text>`;
+        }
+        const n = days.length,
+          slot = (W - L) / n,
+          bw = slot * 0.56;
+        days.forEach((v, i) => {
+          const x = L + i * slot + (slot - bw) / 2;
+          if (v === 0)
+            out += `<rect x="${x + 0.5}" y="${B - 14.5}" width="${bw - 1}" height="14" rx="3" fill="none" stroke="#62666d" stroke-dasharray="3 2"/>`;
+          else {
+            const h = (v / max) * (B - T);
+            out += `<path d="M${x},${B} V${B - h + 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${B} Z" fill="${i === n - 1 ? '#f7f8f8' : '#3e3e44'}"/>`;
+          }
+          if (labels[i])
+            out += `<text x="${x + bw / 2}" y="${B + 26}" text-anchor="middle" ${font} fill="#62666d">${labels[i]}</text>`;
+        });
+        const py = B - (17667 / max) * (B - T);
+        out += `<line x1="${L}" x2="${W}" y1="${py}" y2="${py}" stroke="#8a8f98" stroke-dasharray="4 4"/>`;
+        out += `<rect x="${L + 8}" y="${py - 30}" width="222" height="22" rx="11" fill="#141516" stroke="#23252a"/><text x="${L + 119}" y="${py - 13}" text-anchor="middle" ${font} fill="#d0d6e0">Daily pace for the goal · $17.7k</text>`;
+        svg.innerHTML = out;
+      })();
+
+      const sellers = [
+        ['Maya Okafor', 'West', 48210],
+        ['Amara Kim', 'Midwest', 41870],
+        ['Luis Bianchi', 'Northeast', 39940],
+        ['Jonah Reyes', 'Mountain', 33120],
+        ['Tessa Shaw', 'Northeast', 31480],
+      ];
+      document.getElementById('sellers').innerHTML = sellers
+        .map(
+          (s, i) => `
+  <div class="list-row"><span class="body-sm"><span class="mono tertiary">${String(i + 1).padStart(2, '0')}</span>&nbsp;&nbsp;${s[0]} <span class="subtle">· ${s[1]}</span></span><span class="body-sm" style="font-weight:500">$${s[2].toLocaleString('en-US')}</span>
+  <div class="track"><i class="${i === 0 ? 'top' : ''}" style="width:${((s[2] / 48210) * 100).toFixed(0)}%"></i></div></div>`,
+        )
+        .join('');
+      const regions = [
+        ['West', 34],
+        ['Northeast', 28],
+        ['Midwest', 23],
+        ['Mountain', 15],
+      ];
+      document.getElementById('regions').innerHTML = regions
+        .map(
+          (r, i) => `
+  <div class="list-row"><span class="body-sm">${r[0]}</span><span class="body-sm" style="font-weight:500">${r[1]}%</span>
+  <div class="track"><i class="${i === 0 ? 'top' : ''}" style="width:${r[1]}%"></i></div></div>`,
+        )
+        .join('');
+    </script>
+  </body>
+</html>
