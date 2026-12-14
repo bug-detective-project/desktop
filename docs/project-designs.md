@@ -50,13 +50,13 @@ site. Coding agents read it and build screens that follow it.
 
 ## The projects
 
-| Project     | Look today                                               | Reference `DESIGN.md` | Status                             |
-| ----------- | -------------------------------------------------------- | --------------------- | ---------------------------------- |
-| SupportDesk | Light slate with blue `#2563eb`, system fonts            | none yet              | to choose                          |
-| LibraryDesk | Light, teal `#0e7490` with a dark rail, Inter            | none yet              | to choose                          |
-| CartWorks   | Warm light grey, near-black brand and gold accent, Inter | none yet              | to choose                          |
-| GymDesk     | Light lilac, purple `#4a1d5f` with lime `#c8f03c`, Inter | none yet              | to choose                          |
-| PulseBoard  | Dark navy with cyan `#38bdf8`, Geist                     | `linear.app`          | approved 2026-12-13, not built yet |
+| Project     | Look today                                                   | Reference `DESIGN.md` | Status                               |
+| ----------- | ------------------------------------------------------------ | --------------------- | ------------------------------------ |
+| SupportDesk | Light slate with blue `#2563eb`, system fonts                | none yet              | to choose                            |
+| LibraryDesk | Light, teal `#0e7490` with a dark rail, Inter                | none yet              | to choose                            |
+| CartWorks   | Warm light grey, near-black brand and gold accent, Inter     | none yet              | to choose                            |
+| GymDesk     | Light lilac, purple `#4a1d5f` with lime `#c8f03c`, Inter     | none yet              | to choose                            |
+| PulseBoard  | Near-black with lavender `#5e6ad2`, Inter and JetBrains Mono | `linear.app`          | built 2026-12-14, published as 1.1.0 |
 
 ## PulseBoard: Linear (decided 2026-12-13)
 
@@ -84,7 +84,8 @@ compared: Mixpanel, Stripe, Linear, Wise and PostHog. Linear was chosen.
 call-to-action banner for the goal (a normal panel), a 28px page title instead of the 40px display,
 and 24px between every panel.
 
-**Choices where the file has no guidance:** chart bars in `#3e3e44` with today's bar in `#f7f8f8`;
+**Choices where the file has no guidance:** chart bars in dark blue `#3e63a5` (asked for in review;
+the mock had `#3e3e44`) with today's bar in `#f7f8f8`;
 days without a sale as dashed outlines; the daily pace for the goal as a dashed grey line; up
 changes in the file's success green `#27a644`. The file has no red or amber; PulseBoard still needs
 them for errors and warnings, so it adds `danger` `#eb5757` and `warn` `#f2c94c` (5.5:1 and 12:1
@@ -94,5 +95,14 @@ on the panels), used only for those states.
 app keeps its own content. In particular the goal of the month stays the fourth indicator of the
 band, with its gauge and its pace line, because ticket PB-109 (`front-9`) is built on that.
 
-**Next steps:** mocks at 768px and 375px, then the
-[restyle plan](superpowers/plans/2026-12-13-pulseboard-linear-restyle.md).
+**Built (2026-12-14).** The [restyle plan](superpowers/plans/2026-12-13-pulseboard-linear-restyle.md)
+landed in PulseBoard's pull request #7 and the tickets were rebuilt on it for the 1.1.0
+publication. Changes made while building it:
+
+- On desktop, Sales and Customers fill the screen and their table scrolls inside its panel; on
+  tablets and phones the page scrolls as before.
+- The figures of the indicators scale with their card, so a long amount never leaves it.
+- The fonts load through `next/font/local`, preloaded, with `display: 'optional'` (pull request
+  #9). With the fontsource `@font-face` rules (`swap`) a font landing after the first paint
+  re-wrapped the overview's notice on a phone and moved every panel 20px, which failed the gate
+  of `front-2` with the reference fix applied. A new look must keep fonts that never swap in late.
